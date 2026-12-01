@@ -91,8 +91,8 @@ const fd=s=>D(s).toLocaleDateString('en-US',{month:'short',day:'numeric',year:'n
 /* ---- Leave logic (same as the spreadsheet) ---- */
 const nd=(s,e)=>{let n=0;for(let d=D(s),E=D(e);d<=E;d.setDate(d.getDate()+1)){const w=d.getDay();if(w&&w<6)n++}return n}; // NETWORKDAYS
 const days=l=>nd(l.start,l.end);
-const hrsSpent=l=>days(l)*8-(l.type==='Vacation'?0:(+l.part||0));           // col F: Hours Spent (8h/day)
-const counted=l=>l.type==='Vacation'?days(l)*8:(l.part?+l.part:days(l)*8);  // hours charged to the balance
+const hrsSpent=l=>days(l)*8-(+l.part||0);           // col F: Hours Spent (8h/day)
+const counted=l=>l.part?+l.part:days(l)*8;  // hours charged to the balance
 const bal=e=>{const L=S.log.filter(l=>l.emp===e.id),sum=t=>L.filter(l=>l.type===t).reduce((a,l)=>a+counted(l),0);
  return{vu:sum('Vacation'),vt:e.vl*8,su:sum('Sick Leave'),st:e.sl}};
 const tenure=e=>Math.max(0,(Date.now()-D(e.hire))/(365.25*864e5));
@@ -129,7 +129,7 @@ function dash(){
  <h2>Upcoming leave</h2><div class="card">${up.length?`<div class="lst">${up.map(l=>`<div><b>${esc(emp(l.emp).dn)} <span class="chip ${l.type[0]}">${l.type}</span></b><span>${fd(l.start)}${l.end!==l.start?' – '+fd(l.end):''}${l.part?' · '+l.part+' h':''}</span></div>`).join('')}</div>`:'<div class="empty">No upcoming leave logged.</div>'}</div>`}
 function log(){
  const q=flt.q.toLowerCase(),L=S.log.filter(l=>(!flt.emp||l.emp===flt.emp)&&(!flt.type||l.type===flt.type)&&(!q||(emp(l.emp).dn+' '+l.note).toLowerCase().includes(q))).sort((a,b)=>b.start.localeCompare(a.start));
- return`<div class="top"><div><h1>Leave log</h1><p class="sub">${L.length} ${L.length===1?'entry':'entries'}. Partial sick hours replace the full-day count for that entry.</p></div><button class="btn pri" data-a="addL">Log leave</button></div>
+ return`<div class="top"><div><h1>Leave log</h1><p class="sub">${L.length} ${L.length===1?'entry':'entries'}. Partial hours (vacation or sick) replace the full-day count for that entry.</p></div><button class="btn pri" data-a="addL">Log leave</button></div>
  <div class="fl"><input id="fq" placeholder="Search name or note" value="${esc(flt.q)}" aria-label="Search"><select id="fe" aria-label="Employee"><option value="">All employees</option>${S.emps.map(e=>`<option value="${e.id}"${flt.emp===e.id?' selected':''}>${esc(e.dn)}</option>`).join('')}</select>
  <select id="ft" aria-label="Type"><option value="">All types</option><option${flt.type==='Vacation'?' selected':''}>Vacation</option><option${flt.type==='Sick Leave'?' selected':''}>Sick Leave</option></select></div>
  <div class="tw"><table><thead><tr><th>Employee</th><th>Type</th><th>Start</th><th>End</th><th class="n">Days</th><th class="n">Hours spent (8h/day)</th><th class="n">Partial hours</th><th class="n">Hours counted</th><th>Note</th><th></th></tr></thead><tbody>
@@ -160,21 +160,21 @@ function leaveForm(id){
  <label>Employee<select name="emp">${S.emps.map(e=>`<option value="${e.id}"${e.id===l.emp?' selected':''}>${esc(e.dn)}</option>`).join('')}</select></label>
  <label>Leave type<select name="type"><option${l.type==='Vacation'?' selected':''}>Vacation</option><option${l.type==='Sick Leave'?' selected':''}>Sick Leave</option></select></label>
  <div class="row"><label>Start date<input type="date" name="start" value="${l.start}" required></label><label>End date<input type="date" name="end" value="${l.end}" required></label></div>
- <label id="pw">Just a few hours <small>(partial-day sick leave, up to 8)</small><input type="number" name="part" min="0.25" max="8" step="0.25" value="${l.part}"></label>
+ <label id="pw">Just a few hours <small>(partial day, up to 8 hours; leave blank for full days)</small><input type="number" name="part" min="0.25" max="8" step="0.25" value="${l.part}"></label>
  <label>Note <small>(optional)</small><input name="note" value="${esc(l.note)}"></label>
  <div class="pv" id="pv"></div><div class="act"><button type="button" class="btn" data-a="close">Cancel</button><button class="btn pri">Save</button></div></form>`);
- const f=$('#lf'),upd=()=>{const o=Object.fromEntries(new FormData(f)),sick=o.type==='Sick Leave';$('#pw').style.display=sick?'':'none';
-  const l={...o,part:sick&&o.part?+o.part:''},pv=$('#pv');pv.classList.remove('bad');
+ const f=$('#lf'),upd=()=>{const o=Object.fromEntries(new FormData(f)),sick=o.type==='Sick Leave';
+  const l={...o,part:o.part?+o.part:''},pv=$('#pv');pv.classList.remove('bad');
   if(!o.start||!o.end)return pv.textContent='';
   if(o.end<o.start){pv.classList.add('bad');return pv.textContent='End date must be on or after the start date.'}
   if(l.part>8||l.part<0){pv.classList.add('bad');return pv.textContent='Partial hours must be between 0 and 8.'}
   const e=S.emps.find(x=>x.id===o.emp),b=bal(e),prev=S.log.find(x=>x.id===o.id),was=prev&&prev.emp===o.emp&&prev.type===o.type?counted(prev):0,c=counted(l),
   left=(sick?b.st-b.su:b.vt-b.vu)+was-c;
-  pv.innerHTML=`${days(l)} working day${days(l)===1?'':'s'} · counts as <b>${fmt(c)} h</b>.<br>${esc(e.dn)} would have <b>${fmt(left)} h</b> ${sick?'sick':'vacation'} leave left.${left<0?' <b style="color:var(--bad)">That is over the balance.</b>':''}`};
+  pv.innerHTML=`${days(l)} working day${days(l)===1?'':'s'} · counts as <b>${fmt(c)} h</b>.<br>${esc(e.dn)} would have <b>${fmt(left)} h</b> ${sick?'sick':'vacation'} leave left.${left<0?' <b style="color:var(--bad)">That is over the balance.</b>':''}${l.part&&days(l)>1?'<br><i>Heads up: with partial hours, only these hours are counted for the whole date range. Use a single date for a half day.</i>':''}`};
  f.oninput=upd;upd();
  f.onsubmit=ev=>{ev.preventDefault();const o=Object.fromEntries(new FormData(f));
-  if(o.end<o.start||(o.type==='Sick Leave'&&o.part&&(+o.part>8||+o.part<=0)))return upd();
-  const r={id:o.id||uid(),emp:o.emp,start:o.start,end:o.end,type:o.type,part:o.type==='Sick Leave'&&o.part?+o.part:'',note:o.note.trim()};
+  if(o.end<o.start||(o.part&&(+o.part>8||+o.part<=0)))return upd();
+  const r={id:o.id||uid(),emp:o.emp,start:o.start,end:o.end,type:o.type,part:o.part?+o.part:'',note:o.note.trim()};
   put('log',r).then(()=>{dlg.close();render();toast(o.id?'Leave updated':'Leave logged')},fail)}}
 function empForm(id){
  const e=S.emps.find(x=>x.id===id)||{name:'',dn:'',hire:iso(new Date()),vl:5,sl:40};

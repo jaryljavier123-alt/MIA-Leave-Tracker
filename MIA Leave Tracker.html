@@ -1,0 +1,205 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<title>MIA Leave Tracker</title>
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Figtree:wght@400;500;600;700&display=swap">
+<style>
+:root{--bg:#f2f5f9;--sf:#fff;--ink:#17212f;--mu:#5c6a7d;--ln:#e0e6ee;--ac:#1e3a5f;--acx:#fff;--vl:#0c8c84;--sl:#6b57d6;--warn:#c98a0b;--bad:#c23a3a;--ok:#2e8b57;--hl:#eef3f9;--wk:#f7f9fc;
+box-sizing:border-box;padding-top:env(safe-area-inset-top,0px);padding-bottom:env(safe-area-inset-bottom,0px);color-scheme:light}
+@media (prefers-color-scheme:dark){:root:not([data-theme="light"]){--bg:#0f151e;--sf:#18212d;--ink:#e8edf4;--mu:#92a0b4;--ln:#2a3544;--ac:#7fb0ee;--acx:#0f151e;--vl:#3cc4ba;--sl:#a597ff;--warn:#e8b13c;--bad:#ef6a6a;--ok:#5cc58a;--hl:#1e2a3a;--wk:#141c27;color-scheme:dark}}
+:root[data-theme="dark"]{--bg:#0f151e;--sf:#18212d;--ink:#e8edf4;--mu:#92a0b4;--ln:#2a3544;--ac:#7fb0ee;--acx:#0f151e;--vl:#3cc4ba;--sl:#a597ff;--warn:#e8b13c;--bad:#ef6a6a;--ok:#5cc58a;--hl:#1e2a3a;--wk:#141c27;color-scheme:dark}
+html{scroll-padding-top:env(safe-area-inset-top,0px)}
+*,*::before,*::after{box-sizing:border-box}
+body{margin:0;background:var(--bg);color:var(--ink);font:15px/1.5 Figtree,system-ui,-apple-system,"Segoe UI",sans-serif}
+button,input,select,textarea{font:inherit;color:inherit}
+#app{display:grid;grid-template-columns:220px 1fr;min-height:100vh}
+aside{background:var(--sf);border-right:1px solid var(--ln);padding:22px 14px;position:sticky;top:0;align-self:start;height:100vh;display:flex;flex-direction:column;gap:4px}
+.brand{font-weight:700;font-size:18px;padding:0 10px 2px}.brand small{display:block;font-weight:500;font-size:12.5px;color:var(--mu)}
+aside nav{display:flex;flex-direction:column;gap:2px;margin-top:18px}
+.nv{border:0;background:none;text-align:left;padding:9px 12px;border-radius:9px;cursor:pointer;color:var(--mu);font-weight:500}
+.nv:hover{background:var(--hl)}.nv.on{background:var(--ac);color:var(--acx)}
+.sp{flex:1}
+main{padding:28px clamp(16px,3vw,36px) 48px;min-width:0;max-width:1180px}
+.top{display:flex;justify-content:space-between;align-items:center;gap:12px;flex-wrap:wrap;margin-bottom:20px}
+h1{font-size:26px;margin:0;letter-spacing:-.01em}.sub{color:var(--mu);margin:2px 0 0}
+h2{font-size:16px;margin:26px 0 10px}
+.btn{border:1px solid var(--ln);background:var(--sf);padding:8px 14px;border-radius:9px;cursor:pointer;font-weight:600}
+.btn:hover{background:var(--hl)}.btn.pri{background:var(--ac);color:var(--acx);border-color:var(--ac)}.btn.pri:hover{filter:brightness(1.1)}
+.btn.sm{padding:4px 9px;font-size:13px}.btn.dng{color:var(--bad)}
+:focus-visible{outline:2px solid var(--ac);outline-offset:2px}
+.kpis{display:grid;grid-template-columns:repeat(auto-fit,minmax(200px,1fr));gap:12px}
+.card{background:var(--sf);border:1px solid var(--ln);border-radius:12px;padding:16px}
+.kpi b{display:block;font-size:28px;line-height:1.15;letter-spacing:-.02em}.kpi span{color:var(--mu);font-size:13.5px}
+.kpi.txt b{font-size:18px;padding:5px 0}
+.cards{display:grid;grid-template-columns:repeat(auto-fill,minmax(290px,1fr));gap:12px}
+.ec h3{margin:0;font-size:16px}.ec .who{display:flex;justify-content:space-between;align-items:baseline;margin-bottom:12px}.ec .who span{color:var(--mu);font-size:13px}
+.m{margin-top:12px}.mh{display:flex;justify-content:space-between;font-size:14px}.mh i{font-style:normal;color:var(--mu)}
+.bar{height:9px;border-radius:9px;background:var(--hl);margin:6px 0 4px;overflow:hidden}.bar span{display:block;height:100%;border-radius:9px;background:var(--c)}
+.mf{font-size:12.5px;color:var(--mu)}
+.m.vl{--c:var(--vl)}.m.sl{--c:var(--sl)}.m.low{--c:var(--warn)}.m.over{--c:var(--bad)}.m.over .mh span{color:var(--bad);font-weight:600}.m.low .mh span{color:var(--warn);font-weight:600}
+.tw{overflow-x:auto;background:var(--sf);border:1px solid var(--ln);border-radius:12px}
+table{border-collapse:collapse;width:100%;min-width:760px}
+th,td{padding:10px 12px;text-align:left;border-bottom:1px solid var(--ln);white-space:nowrap}
+th{font-size:13px;color:var(--mu);font-weight:600;background:var(--wk)}tr:last-child td{border-bottom:0}
+td.n,th.n{text-align:right;font-variant-numeric:tabular-nums}
+.chip{display:inline-block;padding:2px 9px;border-radius:20px;font-size:12.5px;font-weight:600;background:color-mix(in srgb,var(--c) 15%,transparent);color:var(--c)}
+.chip.V{--c:var(--vl)}.chip.S{--c:var(--sl)}
+.fl{display:flex;gap:8px;flex-wrap:wrap;margin-bottom:12px}
+input,select,textarea{background:var(--sf);border:1px solid var(--ln);border-radius:9px;padding:8px 10px;width:100%}
+.fl input,.fl select{width:auto;min-width:150px}
+.lst{display:flex;flex-direction:column}.lst div{display:flex;justify-content:space-between;gap:10px;padding:9px 0;border-bottom:1px solid var(--ln)}.lst div:last-child{border:0}
+.lst span{color:var(--mu);font-size:13.5px}
+.empty{padding:28px;text-align:center;color:var(--mu)}
+.calh{display:flex;align-items:center;gap:10px;margin-bottom:12px}.calh h2{margin:0;min-width:150px;text-align:center}
+.cal{display:grid;grid-template-columns:repeat(7,minmax(0,1fr));border:1px solid var(--ln);border-radius:12px;overflow:hidden;background:var(--sf)}
+.cal>div{min-height:88px;padding:5px;border-right:1px solid var(--ln);border-bottom:1px solid var(--ln);font-size:12.5px;overflow:hidden}
+.cal>div:nth-child(7n){border-right:0}.cal .h{min-height:0;background:var(--wk);color:var(--mu);font-weight:600;text-align:center}
+.cal .we{background:var(--wk)}.cal .td b{background:var(--ac);color:var(--acx);border-radius:20px;padding:0 6px}.cal .x{opacity:.4}
+.cal em{display:block;font-style:normal;margin-top:2px;padding:1px 6px;border-radius:5px;font-weight:600;font-size:12px;overflow:hidden;text-overflow:ellipsis;white-space:nowrap;background:color-mix(in srgb,var(--c) 16%,transparent);color:var(--c)}
+.cal em.V{--c:var(--vl)}.cal em.S{--c:var(--sl)}
+.lg{display:flex;gap:14px;margin-top:10px;color:var(--mu);font-size:13px}.lg .chip{margin-right:4px}
+dialog{border:1px solid var(--ln);border-radius:14px;background:var(--sf);color:var(--ink);padding:22px;width:min(480px,calc(100vw - 24px));box-shadow:0 18px 50px rgba(0,0,0,.25)}
+dialog::backdrop{background:rgba(10,16,26,.5)}
+dialog h2{margin:0 0 14px}
+label{display:block;font-size:13.5px;font-weight:600;margin-top:12px}label small{font-weight:400;color:var(--mu)}
+.row{display:grid;grid-template-columns:1fr 1fr;gap:10px}
+.pv{margin-top:14px;padding:10px 12px;border-radius:9px;background:var(--hl);font-size:14px;min-height:44px}.pv.bad{color:var(--bad)}
+.act{display:flex;justify-content:flex-end;gap:8px;margin-top:18px}
+textarea{min-height:200px;font:12.5px/1.4 ui-monospace,Menlo,monospace}
+#toast{position:fixed;left:50%;bottom:calc(20px + env(safe-area-inset-bottom,0px));transform:translateX(-50%);background:var(--ink);color:var(--bg);padding:9px 16px;border-radius:9px;opacity:0;pointer-events:none;transition:opacity .2s;z-index:9}
+#toast.on{opacity:1}
+@media (max-width:820px){
+#app{display:block}aside{position:static;height:auto;flex-direction:row;flex-wrap:wrap;align-items:center;padding:12px;border-right:0;border-bottom:1px solid var(--ln)}
+aside nav{flex-direction:row;margin:0;flex-wrap:wrap}.sp{display:none}.brand small{display:none}.cal>div{min-height:62px;padding:3px}.cal em{font-size:11px;padding:0 3px}}
+@media (prefers-reduced-motion:reduce){*{transition:none!important}}
+</style>
+</head>
+<body>
+<div id="app"></div><dialog id="dlg"></dialog><div id="toast" role="status"></div>
+<script>
+const KEY='mia-leave-v1',$=s=>document.querySelector(s);
+const esc=s=>String(s??'').replace(/[&<>"]/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;'}[c]));
+const D=s=>new Date(s+'T00:00:00'),pad=n=>String(n).padStart(2,'0');
+const iso=d=>d.getFullYear()+'-'+pad(d.getMonth()+1)+'-'+pad(d.getDate());
+const fmt=n=>String(+(+n).toFixed(2));
+const fd=s=>D(s).toLocaleDateString('en-US',{month:'short',day:'numeric',year:'numeric'});
+/* ---- Leave logic (same as the spreadsheet) ---- */
+const nd=(s,e)=>{let n=0;for(let d=D(s),E=D(e);d<=E;d.setDate(d.getDate()+1)){const w=d.getDay();if(w&&w<6)n++}return n}; // NETWORKDAYS
+const days=l=>nd(l.start,l.end);
+const hrsSpent=l=>days(l)*8-(l.type==='Vacation'?0:(+l.part||0));           // col F: Hours Spent (8h/day)
+const counted=l=>l.type==='Vacation'?days(l)*8:(l.part?+l.part:days(l)*8);  // hours charged to the balance
+const bal=e=>{const L=S.log.filter(l=>l.emp===e.id),sum=t=>L.filter(l=>l.type===t).reduce((a,l)=>a+counted(l),0);
+ return{vu:sum('Vacation'),vt:e.vl*8,su:sum('Sick Leave'),st:e.sl}};
+const tenure=e=>Math.max(0,(Date.now()-D(e.hire))/(365.25*864e5));
+/* ---- State ---- */
+const seed=()=>({emps:[
+{id:'e1',name:'Kulshrestha, Parul',dn:'Parul',hire:'2018-10-08',vl:15,sl:40},{id:'e2',name:'Khattar, Khushboo',dn:'Khushboo',hire:'2021-06-07',vl:15,sl:40},
+{id:'e3',name:'Singh, Swati',dn:'Swati',hire:'2023-05-02',vl:10,sl:40},{id:'e4',name:'Joy Moste, Katharine',dn:'Kat',hire:'2022-04-01',vl:10,sl:40},
+{id:'e5',name:'Salugsugon, Grace',dn:'Grace',hire:'2022-08-01',vl:10,sl:40},{id:'e6',name:'Javier, Jaryl',dn:'Jaryl',hire:'2025-06-23',vl:5,sl:40},
+{id:'e7',name:'Wong, Daw Win',dn:'Daw Win',hire:'2026-07-20',vl:5,sl:40},{id:'e8',name:'Wong, Winnie',dn:'Winnie',hire:'2026-07-20',vl:5,sl:40}],
+log:[{id:'l1',emp:'e6',start:'2026-08-24',end:'2026-08-25',type:'Sick Leave',part:'',note:''},
+{id:'l2',emp:'e6',start:'2026-08-26',end:'2026-08-26',type:'Sick Leave',part:3,note:''},
+{id:'l3',emp:'e6',start:'2026-08-10',end:'2026-08-12',type:'Vacation',part:'',note:''}]});
+let S;try{S=JSON.parse(localStorage.getItem(KEY))}catch(e){}if(!S||!S.emps)S=seed();
+const save=()=>{try{localStorage.setItem(KEY,JSON.stringify(S))}catch(e){}};
+let view='dash',cal=new Date(),flt={emp:'',type:'',q:''};
+const emp=id=>S.emps.find(e=>e.id===id)||{dn:'(removed)',name:''};
+const uid=()=>Math.random().toString(36).slice(2,9);
+function toast(m){const t=$('#toast');t.textContent=m;t.classList.add('on');clearTimeout(toast.t);toast.t=setTimeout(()=>t.classList.remove('on'),2200)}
+/* ---- Views ---- */
+const meter=(lb,u,t,c)=>{const left=t-u,p=t?Math.min(100,u/t*100):100,st=left<0?'over':left<=t*.25?'low':'';
+ return`<div class="m ${c} ${st}"><div class="mh"><b>${lb}</b><span>${fmt(left)} h left <i>(${fmt(left/8)} days)</i></span></div><div class="bar"><span style="width:${p}%"></span></div><div class="mf">${fmt(u)} of ${fmt(t)} h used</div></div>`};
+const weekday=s=>{const w=D(s).getDay();return w&&w<6};
+const covers=(l,s)=>l.start<=s&&s<=l.end&&weekday(s);
+function dash(){
+ const today=iso(new Date()),out=S.log.filter(l=>covers(l,today)),up=S.log.filter(l=>l.start>today).sort((a,b)=>a.start.localeCompare(b.start)).slice(0,6);
+ const B=S.emps.map(bal),vl=B.reduce((a,b)=>a+b.vt-b.vu,0),su=B.reduce((a,b)=>a+b.su,0);
+ const low=S.emps.filter((e,i)=>B[i].vt-B[i].vu<=B[i].vt*.25||B[i].st-B[i].su<=B[i].st*.25).length;
+ return`<div class="top"><div><h1>Dashboard</h1><p class="sub">Leave balances in hours, based on 8 hours per working day.</p></div><button class="btn pri" data-a="addL">Log leave</button></div>
+ <div class="kpis"><div class="card kpi txt"><span>Out today</span><b>${out.length?esc([...new Set(out.map(l=>emp(l.emp).dn))].join(', ')):'Everyone is in'}</b></div>
+ <div class="card kpi"><b>${fmt(vl)} h</b><span>Vacation hours remaining (team)</span></div>
+ <div class="card kpi"><b>${fmt(su)} h</b><span>Sick hours used (team)</span></div>
+ <div class="card kpi"><b>${low}</b><span>${low===1?'Person':'People'} with a low or negative balance</span></div></div>
+ <h2>Balances by employee</h2><div class="cards">${S.emps.map((e,i)=>{const b=B[i];return`<div class="card ec"><div class="who"><h3>${esc(e.dn)}</h3><span>${tenure(e).toFixed(1)} yrs tenure</span></div>${meter('Vacation',b.vu,b.vt,'vl')}${meter('Sick leave',b.su,b.st,'sl')}</div>`}).join('')||'<div class="empty">Add an employee to get started.</div>'}</div>
+ <h2>Upcoming leave</h2><div class="card">${up.length?`<div class="lst">${up.map(l=>`<div><b>${esc(emp(l.emp).dn)} <span class="chip ${l.type[0]}">${l.type}</span></b><span>${fd(l.start)}${l.end!==l.start?' – '+fd(l.end):''}${l.part?' · '+l.part+' h':''}</span></div>`).join('')}</div>`:'<div class="empty">No upcoming leave logged.</div>'}</div>`}
+function log(){
+ const q=flt.q.toLowerCase(),L=S.log.filter(l=>(!flt.emp||l.emp===flt.emp)&&(!flt.type||l.type===flt.type)&&(!q||(emp(l.emp).dn+' '+l.note).toLowerCase().includes(q))).sort((a,b)=>b.start.localeCompare(a.start));
+ return`<div class="top"><div><h1>Leave log</h1><p class="sub">${L.length} ${L.length===1?'entry':'entries'}. Partial sick hours replace the full-day count for that entry.</p></div><button class="btn pri" data-a="addL">Log leave</button></div>
+ <div class="fl"><input id="fq" placeholder="Search name or note" value="${esc(flt.q)}" aria-label="Search"><select id="fe" aria-label="Employee"><option value="">All employees</option>${S.emps.map(e=>`<option value="${e.id}"${flt.emp===e.id?' selected':''}>${esc(e.dn)}</option>`).join('')}</select>
+ <select id="ft" aria-label="Type"><option value="">All types</option><option${flt.type==='Vacation'?' selected':''}>Vacation</option><option${flt.type==='Sick Leave'?' selected':''}>Sick Leave</option></select></div>
+ <div class="tw"><table><thead><tr><th>Employee</th><th>Type</th><th>Start</th><th>End</th><th class="n">Days</th><th class="n">Hours spent (8h/day)</th><th class="n">Partial hours</th><th class="n">Hours counted</th><th>Note</th><th></th></tr></thead><tbody>
+ ${L.map(l=>`<tr><td><b>${esc(emp(l.emp).dn)}</b></td><td><span class="chip ${l.type[0]}">${l.type}</span></td><td>${fd(l.start)}</td><td>${fd(l.end)}</td><td class="n">${days(l)}</td><td class="n">${fmt(hrsSpent(l))}</td><td class="n">${l.part?fmt(l.part):'–'}</td><td class="n"><b>${fmt(counted(l))}</b></td><td>${esc(l.note)}</td>
+ <td><button class="btn sm" data-a="editL" data-id="${l.id}">Edit</button> <button class="btn sm dng" data-a="delL" data-id="${l.id}">Delete</button></td></tr>`).join('')||`<tr><td colspan="10" class="empty">No leave entries match. Use “Log leave” to add one.</td></tr>`}</tbody></table></div>`}
+function calv(){
+ const y=cal.getFullYear(),m=cal.getMonth(),f=new Date(y,m,1),start=new Date(y,m,1-f.getDay()),today=iso(new Date());let cells='';
+ 'Sun Mon Tue Wed Thu Fri Sat'.split(' ').forEach(d=>cells+=`<div class="h">${d}</div>`);
+ for(let i=0;i<42;i++){const d=new Date(start);d.setDate(start.getDate()+i);if(i>=35&&d.getMonth()!==m)break;const s=iso(d),we=!weekday(s);
+  cells+=`<div class="${we?'we ':''}${d.getMonth()!==m?'x ':''}${s===today?'td':''}"><b>${d.getDate()}</b>${S.log.filter(l=>covers(l,s)).map(l=>`<em class="${l.type[0]}" title="${esc(emp(l.emp).name)} – ${l.type}">${esc(emp(l.emp).dn)}${l.part?' · '+l.part+'h':''}</em>`).join('')}</div>`}
+ return`<div class="top"><div><h1>Calendar</h1><p class="sub">Who is out, day by day. Weekends are not counted.</p></div></div>
+ <div class="calh"><button class="btn" data-a="prev" aria-label="Previous month">‹</button><h2>${f.toLocaleDateString('en-US',{month:'long',year:'numeric'})}</h2><button class="btn" data-a="next" aria-label="Next month">›</button><button class="btn" data-a="now">Today</button></div>
+ <div class="cal">${cells}</div><div class="lg"><span><span class="chip V">Vacation</span></span><span><span class="chip S">Sick leave</span></span></div>`}
+function emps(){
+ return`<div class="top"><div><h1>Employees</h1><p class="sub">Eligible vacation days convert to hours at 8 hours per day.</p></div><button class="btn pri" data-a="addE">Add employee</button></div>
+ <div class="tw"><table><thead><tr><th>Employee</th><th>Display name</th><th>Hire date</th><th class="n">Tenure (years)</th><th class="n">Vacation days</th><th class="n">Vacation hours</th><th class="n">Sick hours</th><th></th></tr></thead><tbody>
+ ${S.emps.map(e=>`<tr><td>${esc(e.name)}</td><td><b>${esc(e.dn)}</b></td><td>${fd(e.hire)}</td><td class="n">${tenure(e).toFixed(2)}</td><td class="n">${fmt(e.vl)}</td><td class="n">${fmt(e.vl*8)}</td><td class="n">${fmt(e.sl)}</td><td><button class="btn sm" data-a="editE" data-id="${e.id}">Edit</button> <button class="btn sm dng" data-a="delE" data-id="${e.id}">Remove</button></td></tr>`).join('')}</tbody></table></div>`}
+const V={dash,log,cal:calv,emp:emps},NAV=[['dash','Dashboard'],['log','Leave log'],['cal','Calendar'],['emp','Employees']];
+function render(){
+ $('#app').innerHTML=`<aside><div class="brand">MIA<small>Leave tracker</small></div><nav>${NAV.map(([k,n])=>`<button class="nv${view===k?' on':''}" data-a="nav" data-id="${k}">${n}</button>`).join('')}</nav><div class="sp"></div><button class="nv" data-a="data">Export &amp; backup</button></aside><main>${V[view]()}</main>`}
+/* ---- Dialogs ---- */
+const dlg=$('#dlg'),open=h=>{dlg.innerHTML=h;dlg.showModal()};
+function leaveForm(id){
+ const l=S.log.find(x=>x.id===id)||{emp:flt.emp||S.emps[0]?.id,start:iso(new Date()),end:iso(new Date()),type:'Vacation',part:'',note:''};
+ if(!S.emps.length)return toast('Add an employee first');
+ open(`<form id="lf"><h2>${id?'Edit leave':'Log leave'}</h2><input type="hidden" name="id" value="${id||''}">
+ <label>Employee<select name="emp">${S.emps.map(e=>`<option value="${e.id}"${e.id===l.emp?' selected':''}>${esc(e.dn)}</option>`).join('')}</select></label>
+ <label>Leave type<select name="type"><option${l.type==='Vacation'?' selected':''}>Vacation</option><option${l.type==='Sick Leave'?' selected':''}>Sick Leave</option></select></label>
+ <div class="row"><label>Start date<input type="date" name="start" value="${l.start}" required></label><label>End date<input type="date" name="end" value="${l.end}" required></label></div>
+ <label id="pw">Just a few hours <small>(partial-day sick leave, up to 8)</small><input type="number" name="part" min="0.25" max="8" step="0.25" value="${l.part}"></label>
+ <label>Note <small>(optional)</small><input name="note" value="${esc(l.note)}"></label>
+ <div class="pv" id="pv"></div><div class="act"><button type="button" class="btn" data-a="close">Cancel</button><button class="btn pri">Save</button></div></form>`);
+ const f=$('#lf'),upd=()=>{const o=Object.fromEntries(new FormData(f)),sick=o.type==='Sick Leave';$('#pw').style.display=sick?'':'none';
+  const l={...o,part:sick&&o.part?+o.part:''},pv=$('#pv');pv.classList.remove('bad');
+  if(!o.start||!o.end)return pv.textContent='';
+  if(o.end<o.start){pv.classList.add('bad');return pv.textContent='End date must be on or after the start date.'}
+  if(l.part>8||l.part<0){pv.classList.add('bad');return pv.textContent='Partial hours must be between 0 and 8.'}
+  const e=S.emps.find(x=>x.id===o.emp),b=bal(e),prev=S.log.find(x=>x.id===o.id),was=prev&&prev.emp===o.emp&&prev.type===o.type?counted(prev):0,c=counted(l),
+  left=(sick?b.st-b.su:b.vt-b.vu)+was-c;
+  pv.innerHTML=`${days(l)} working day${days(l)===1?'':'s'} · counts as <b>${fmt(c)} h</b>.<br>${esc(e.dn)} would have <b>${fmt(left)} h</b> ${sick?'sick':'vacation'} leave left.${left<0?' <b style="color:var(--bad)">That is over the balance.</b>':''}`};
+ f.oninput=upd;upd();
+ f.onsubmit=ev=>{ev.preventDefault();const o=Object.fromEntries(new FormData(f));
+  if(o.end<o.start||(o.type==='Sick Leave'&&o.part&&(+o.part>8||+o.part<=0)))return upd();
+  const r={id:o.id||uid(),emp:o.emp,start:o.start,end:o.end,type:o.type,part:o.type==='Sick Leave'&&o.part?+o.part:'',note:o.note.trim()};
+  S.log=o.id?S.log.map(x=>x.id===o.id?r:x):[...S.log,r];save();dlg.close();render();toast(o.id?'Leave updated':'Leave logged')}}
+function empForm(id){
+ const e=S.emps.find(x=>x.id===id)||{name:'',dn:'',hire:iso(new Date()),vl:5,sl:40};
+ open(`<form id="ef"><h2>${id?'Edit employee':'Add employee'}</h2><label>Full name <small>(Last, First)</small><input name="name" value="${esc(e.name)}" required></label>
+ <label>Display name<input name="dn" value="${esc(e.dn)}" required></label><label>Hire date<input type="date" name="hire" value="${e.hire}" required></label>
+ <div class="row"><label>Eligible vacation days<input type="number" name="vl" min="0" step="0.5" value="${e.vl}" required></label><label>Eligible sick hours<input type="number" name="sl" min="0" step="1" value="${e.sl}" required></label></div>
+ <div class="act"><button type="button" class="btn" data-a="close">Cancel</button><button class="btn pri">Save</button></div></form>`);
+ $('#ef').onsubmit=ev=>{ev.preventDefault();const o=Object.fromEntries(new FormData($('#ef')));
+  const r={id:id||uid(),name:o.name.trim(),dn:o.dn.trim(),hire:o.hire,vl:+o.vl,sl:+o.sl};
+  S.emps=id?S.emps.map(x=>x.id===id?r:x):[...S.emps,r];save();dlg.close();render();toast('Employee saved')}}
+function dataDlg(){
+ const csv=()=>['Employee,Leave Type,Start Date,End Date,Days Spent,Hours Spent (8h/day),Partial Hours,Hours Counted,Note',...S.log.map(l=>[emp(l.emp).dn,l.type,l.start,l.end,days(l),hrsSpent(l),l.part,counted(l),l.note].map(v=>`"${String(v).replace(/"/g,'""')}"`).join(','))].join('\n');
+ open(`<h2>Export &amp; backup</h2><p class="sub">Copy the text below to keep a backup or paste it into Excel. To restore, paste a backup and choose Restore.</p>
+ <textarea id="ta" aria-label="Data"></textarea><div class="act" style="justify-content:space-between;flex-wrap:wrap"><span><button class="btn sm" data-a="showCsv">Show CSV</button> <button class="btn sm" data-a="showJson">Show backup</button></span>
+ <span><button class="btn sm" data-a="copy">Copy</button> <button class="btn sm" data-a="restore">Restore</button> <button class="btn sm dng" data-a="reset">Reset to sample data</button> <button class="btn sm" data-a="close">Close</button></span></div>`);
+ $('#ta').value=JSON.stringify(S);dataDlg.csv=csv}
+/* ---- Events ---- */
+document.addEventListener('click',ev=>{const t=ev.target.closest('[data-a]');if(!t)return;const a=t.dataset.a,id=t.dataset.id;
+ const A={nav:()=>{view=id;render()},addL:()=>leaveForm(),editL:()=>leaveForm(id),addE:()=>empForm(),editE:()=>empForm(id),close:()=>dlg.close(),data:dataDlg,
+ delL:()=>{if(confirm('Delete this leave entry?')){S.log=S.log.filter(l=>l.id!==id);save();render();toast('Leave deleted')}},
+ delE:()=>{const n=S.log.filter(l=>l.emp===id).length;if(confirm(`Remove ${emp(id).dn}${n?` and their ${n} leave entr${n>1?'ies':'y'}`:''}?`)){S.emps=S.emps.filter(e=>e.id!==id);S.log=S.log.filter(l=>l.emp!==id);save();render();toast('Employee removed')}},
+ prev:()=>{cal=new Date(cal.getFullYear(),cal.getMonth()-1,1);render()},next:()=>{cal=new Date(cal.getFullYear(),cal.getMonth()+1,1);render()},now:()=>{cal=new Date();render()},
+ showCsv:()=>$('#ta').value=dataDlg.csv(),showJson:()=>$('#ta').value=JSON.stringify(S),
+ copy:()=>{const x=$('#ta');x.select();try{navigator.clipboard.writeText(x.value).then(()=>toast('Copied'),()=>{document.execCommand('copy');toast('Copied')})}catch(e){document.execCommand('copy');toast('Copied')}},
+ restore:()=>{try{const o=JSON.parse($('#ta').value);if(!o.emps||!o.log)throw 0;S=o;save();dlg.close();render();toast('Backup restored')}catch(e){toast('That is not a valid backup')}},
+ reset:()=>{if(confirm('Replace all data with the sample data?')){S=seed();save();dlg.close();render()}}};A[a]&&A[a]()});
+document.addEventListener('input',ev=>{const t=ev.target;if(t.id==='fq'){flt.q=t.value;const p=t.selectionStart;render();const n=$('#fq');n.focus();n.setSelectionRange(p,p)}});
+document.addEventListener('change',ev=>{const t=ev.target;if(t.id==='fe'){flt.emp=t.value;render()}if(t.id==='ft'){flt.type=t.value;render()}});
+render();
+</script>
+</body>
+</html>

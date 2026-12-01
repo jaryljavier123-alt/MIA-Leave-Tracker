@@ -45,7 +45,7 @@ th,td{padding:10px 12px;text-align:left;border-bottom:1px solid var(--ln);white-
 th{font-size:13px;color:var(--mu);font-weight:600;background:var(--wk)}tr:last-child td{border-bottom:0}
 td.n,th.n{text-align:right;font-variant-numeric:tabular-nums}
 .chip{display:inline-block;padding:2px 9px;border-radius:20px;font-size:12.5px;font-weight:600;background:color-mix(in srgb,var(--c) 15%,transparent);color:var(--c)}
-.chip.V{--c:var(--vl)}.chip.S{--c:var(--sl)}
+.chip.V{--c:var(--vl)}.chip.S{--c:var(--sl)}.chip.P{--c:var(--warn)}.chip.A{--c:var(--ok)}.chip.X{--c:var(--bad)}
 .fl{display:flex;gap:8px;flex-wrap:wrap;margin-bottom:12px}
 input,select,textarea{background:var(--sf);border:1px solid var(--ln);border-radius:9px;padding:8px 10px;width:100%}
 .fl input,.fl select{width:auto;min-width:150px}
@@ -98,14 +98,25 @@ const bal=e=>{const L=S.log.filter(l=>l.emp===e.id),sum=t=>L.filter(l=>l.type===
 const tenure=e=>Math.max(0,(Date.now()-D(e.hire))/(365.25*864e5));
 /* ---- State ---- */
 const SB_URL='https://cihjvazkvgrxbymasfye.supabase.co',SB_KEY='sb_publishable_0kJpWNpXiCrQiEwZEGE6jw_-PZajW8I';
-let S={emps:[],log:[]},st='load',canW=true,PASS='',poll=null,snap='';
+const AUTH=SB_URL+'/auth/v1',SITE=location.origin+location.pathname,IDLE=8*36e5;
+let S={emps:[],log:[],accts:[]},st='load',ME=null,SES=null,poll=null,snap='',idle=Date.now();
+const ADMIN=()=>!!(ME&&ME.role==='admin');
 const ST={load:'Connecting…',live:'● Shared and live',err:'Connection problem, retrying…'};
-async function rpc(fn,args){const r=await fetch(SB_URL+'/rest/v1/rpc/'+fn,{method:'POST',headers:{apikey:SB_KEY,'Content-Type':'application/json'},body:JSON.stringify(args||{})});
+['click','keydown'].forEach(t=>addEventListener(t,()=>idle=Date.now()));
+async function authCall(path,body,method,tok){const h={apikey:SB_KEY,'Content-Type':'application/json'};if(tok)h.Authorization='Bearer '+tok;
+ const r=await fetch(AUTH+path,{method:method||'POST',headers:h,body:body?JSON.stringify(body):undefined});const j=await r.json().catch(()=>({}));
+ if(!r.ok)throw{message:j.error_description||j.msg||j.message||r.statusText,code:j.error_code||j.code};return j}
+const saveSes=j=>{SES={access_token:j.access_token,refresh_token:j.refresh_token,exp:Date.now()+(j.expires_in||3600)*1000-60000};try{localStorage.setItem('mia-ses',JSON.stringify(SES))}catch(e){}};
+async function token(){if(!SES)throw{message:'no session'};if(Date.now()-idle>IDLE){await signOut();throw{message:'idle'}}
+ if(Date.now()>SES.exp)saveSes(await authCall('/token?grant_type=refresh_token',{refresh_token:SES.refresh_token}));return SES.access_token}
+async function rpc(fn,args){const t=await token();const r=await fetch(SB_URL+'/rest/v1/rpc/'+fn,{method:'POST',headers:{apikey:SB_KEY,Authorization:'Bearer '+t,'Content-Type':'application/json'},body:JSON.stringify(args||{})});
  const j=await r.json().catch(()=>null);if(!r.ok)throw{code:'http',message:(j&&j.message)||r.statusText};return j}
-async function load(force){const d=await rpc('mia_get',{p:PASS}),x=JSON.stringify(d),ch=x!==snap||st!=='live';snap=x;S={emps:d.emps||[],log:d.log||[]};st='live';if(ch||force)render()}
-const put=async(c,r)=>{await rpc('mia_put',{p:PASS,c,r});await load()};
-const del=async(c,id)=>{await rpc('mia_del',{p:PASS,c,id});await load()};
-const fail=e=>toast(/passcode/i.test((e&&e.message)||'')?'The passcode is no longer valid':'Could not save. Please try again.');
+async function adm(action,emp_id,email){const t=await token();const r=await fetch(SB_URL+'/functions/v1/mia-admin',{method:'POST',headers:{apikey:SB_KEY,Authorization:'Bearer '+t,'Content-Type':'application/json'},body:JSON.stringify({action,emp_id,email})});
+ const j=await r.json().catch(()=>({}));if(!r.ok)throw{message:j.error||'Request failed'};return j}
+async function load(force){const d=await rpc('mia_get'),x=JSON.stringify(d),ch=x!==snap||st!=='live';snap=x;S={emps:d.emps||[],log:d.log||[],accts:d.accounts||[]};st='live';if(ch||force)render()}
+const put=async(c,r)=>{await rpc(c==='log'?'mia_put_log':'mia_put_emp',{r});await load()};
+const del=async(c,id)=>{await rpc(c==='log'?'mia_del_log':'mia_del_emp',{id});await load()};
+const fail=e=>toast(e&&e.message&&e.message.length<150?e.message:'Could not save. Please try again.');
 async function replaceAll(o){for(const c of['emps','log']){const k=new Set(o[c].map(x=>x.id));for(const x of S[c])if(!k.has(x.id))await del(c,x.id);for(const x of o[c])await put(c,x)}}
 let view='dash',cal=new Date(),flt={emp:'',type:'',q:''};
 const emp=id=>S.emps.find(e=>e.id===id)||{dn:'(removed)',name:''};
@@ -134,7 +145,7 @@ function log(){
  <select id="ft" aria-label="Type"><option value="">All types</option><option${flt.type==='Vacation'?' selected':''}>Vacation</option><option${flt.type==='Sick Leave'?' selected':''}>Sick Leave</option></select></div>
  <div class="tw"><table><thead><tr><th>Employee</th><th>Type</th><th>Start</th><th>End</th><th class="n">Days</th><th class="n">Hours spent (8h/day)</th><th class="n">Partial hours</th><th class="n">Hours counted</th><th>Note</th><th></th></tr></thead><tbody>
  ${L.map(l=>`<tr><td><b>${esc(emp(l.emp).dn)}</b></td><td><span class="chip ${l.type[0]}">${l.type}</span></td><td>${fd(l.start)}</td><td>${fd(l.end)}</td><td class="n">${days(l)}</td><td class="n">${fmt(hrsSpent(l))}</td><td class="n">${l.part?fmt(l.part):'–'}</td><td class="n"><b>${fmt(counted(l))}</b></td><td>${esc(l.note)}</td>
- <td><button class="btn sm" data-a="editL" data-id="${l.id}">Edit</button> <button class="btn sm dng" data-a="delL" data-id="${l.id}">Delete</button></td></tr>`).join('')||`<tr><td colspan="10" class="empty">No leave entries match. Use “Log leave” to add one.</td></tr>`}</tbody></table></div>`}
+ <td>${l.can_edit?`<button class="btn sm" data-a="editL" data-id="${l.id}">Edit</button> <button class="btn sm dng" data-a="delL" data-id="${l.id}">Delete</button>`:'<span class="sub" title="Locked: more than 24 hours since it was submitted, or it is not your entry">🔒 Locked</span>'}</td></tr>`).join('')||`<tr><td colspan="10" class="empty">No leave entries match. Use “Log leave” to add one.</td></tr>`}</tbody></table></div>`}
 function calv(){
  const y=cal.getFullYear(),m=cal.getMonth(),f=new Date(y,m,1),start=new Date(y,m,1-f.getDay()),today=iso(new Date());let cells='';
  'Sun Mon Tue Wed Thu Fri Sat'.split(' ').forEach(d=>cells+=`<div class="h">${d}</div>`);
@@ -147,17 +158,24 @@ function emps(){
  return`<div class="top"><div><h1>Employees</h1><p class="sub">Eligible vacation days convert to hours at 8 hours per day.</p></div><button class="btn pri" data-a="addE">Add employee</button></div>
  <div class="tw"><table><thead><tr><th>Employee</th><th>Display name</th><th>Hire date</th><th class="n">Tenure (years)</th><th class="n">Vacation days</th><th class="n">Vacation hours</th><th class="n">Sick hours</th><th></th></tr></thead><tbody>
  ${S.emps.map(e=>`<tr><td>${esc(e.name)}</td><td><b>${esc(e.dn)}</b></td><td>${fd(e.hire)}</td><td class="n">${tenure(e).toFixed(2)}</td><td class="n">${fmt(e.vl)}</td><td class="n">${fmt(e.vl*8)}</td><td class="n">${fmt(e.sl)}</td><td><button class="btn sm" data-a="editE" data-id="${e.id}">Edit</button> <button class="btn sm dng" data-a="delE" data-id="${e.id}">Remove</button></td></tr>`).join('')}</tbody></table></div>`}
-const V={dash,log,cal:calv,emp:emps},NAV=[['dash','Dashboard'],['log','Leave log'],['cal','Calendar'],['emp','Employees']];
+const V={dash,log,cal:calv,emp:emps,acc:accts},navItems=()=>[['dash','Dashboard'],['log','Leave log'],['cal','Calendar'],...(ADMIN()?[['emp','Employees'],['acc','Accounts']]:[])];
 function render(){const fo=document.activeElement&&document.activeElement.id==='fq'?document.activeElement.selectionStart:null;draw();if(fo!==null){const n=$('#fq');if(n){n.focus();n.setSelectionRange(fo,fo)}}}
 function draw(){
- $('#app').className=canW?'':'ro';$('#app').innerHTML=`<aside><div class="brand">MIA<small>Leave tracker</small></div><nav>${NAV.map(([k,n])=>`<button class="nv${view===k?' on':''}" data-a="nav" data-id="${k}">${n}</button>`).join('')}</nav><div class="sp"></div><div class="stt">${ST[st]}${canW?'':' · view only'}</div><button class="nv" data-a="data">Export &amp; backup</button><button class="nv" data-a="lock">Lock</button></aside><main>${st==='load'?'<div class="empty">Loading shared data…</div>':V[view]()}</main>`}
+ $('#app').className='';$('#app').innerHTML=`<aside><div class="brand">MIA<small>Leave tracker</small></div><nav>${navItems().map(([k,n])=>`<button class="nv${view===k?' on':''}" data-a="nav" data-id="${k}">${n}</button>`).join('')}</nav><div class="sp"></div><div class="stt">${ME?esc(ME.name||'')+' · '+(ADMIN()?'Administrator':'Employee')+'<br>':''}${ST[st]}</div><button class="nv" data-a="data">Export &amp; backup</button><button class="nv" data-a="lock">Sign out</button></aside><main>${st==='load'?'<div class="empty">Loading shared data…</div>':(navItems().some(n=>n[0]===view)?V[view]():V.dash())}</main>`}
+function accts(){const m={pending:['P','Invitation pending'],active:['A','Active'],disabled:['X','Disabled']};
+ return`<div class="top"><div><h1>Employee accounts</h1><p class="sub">Invite employees, resend invitations, send password resets and control access. Administrators are managed separately and are not listed here.</p></div></div>
+ <div class="tw"><table><thead><tr><th>Employee</th><th>Email</th><th>Status</th><th></th></tr></thead><tbody>${S.emps.map(e=>{const a=S.accts.find(x=>x.emp_id===e.id),s=a&&m[a.status];
+ return`<tr><td><b>${esc(e.dn)}</b><br><span class="sub">${esc(e.name)}</span></td><td>${a?esc(a.email):'–'}</td><td>${s?`<span class="chip ${s[0]}">${s[1]}</span>`:'<span class="sub">No account</span>'}</td><td>${!a?`<button class="btn sm" data-a="acInv" data-id="${e.id}">Invite</button>`:a.status==='pending'?`<button class="btn sm" data-a="acRe" data-id="${e.id}">Resend invitation</button> `:a.status==='active'?`<button class="btn sm" data-a="acRst" data-id="${e.id}">Send password reset</button> `:''}${a&&a.status!=='disabled'?`<button class="btn sm dng" data-a="acDis" data-id="${e.id}">Disable</button>`:''}${a&&a.status==='disabled'?`<button class="btn sm" data-a="acRes" data-id="${e.id}">Restore access</button>`:''}</td></tr>`}).join('')}</tbody></table></div>`}
+async function doAcct(a,id,email){try{const j=await adm(a,id,email);if(dlg.open)dlg.close();toast(j.message||'Done');await load(true)}catch(e){fail(e)}}
+function acctDlg(id){open(`<form id="af"><h2>Invite ${esc(emp(id).dn)}</h2><p class="sub">They will receive an email to create their own password.</p><label>Email address<input type="email" name="email" required autocomplete="off"></label><div class="act"><button type="button" class="btn" data-a="close">Cancel</button><button class="btn pri">Send invitation</button></div></form>`);
+ $('#af').onsubmit=ev=>{ev.preventDefault();doAcct('invite',id,new FormData($('#af')).get('email'))}}
 /* ---- Dialogs ---- */
 const dlg=$('#dlg'),open=h=>{dlg.innerHTML=h;dlg.showModal()};
 function leaveForm(id){
- const l=S.log.find(x=>x.id===id)||{emp:flt.emp||S.emps[0]?.id,start:iso(new Date()),end:iso(new Date()),type:'Vacation',part:'',note:''};
+ const l=S.log.find(x=>x.id===id)||{emp:ADMIN()?(flt.emp||S.emps[0]?.id):ME.emp_id,start:iso(new Date()),end:iso(new Date()),type:'Vacation',part:'',note:''};
  if(!S.emps.length)return toast('Add an employee first');
  open(`<form id="lf"><h2>${id?'Edit leave':'Log leave'}</h2><input type="hidden" name="id" value="${id||''}">
- <label>Employee<select name="emp">${S.emps.map(e=>`<option value="${e.id}"${e.id===l.emp?' selected':''}>${esc(e.dn)}</option>`).join('')}</select></label>
+ ${ADMIN()?`<label>Employee<select name="emp">${S.emps.map(e=>`<option value="${e.id}"${e.id===l.emp?' selected':''}>${esc(e.dn)}</option>`).join('')}</select></label>`:`<input type="hidden" name="emp" value="${esc(ME.emp_id)}"><label>Employee<input value="${esc(ME.name)}" disabled></label>`}
  <label>Leave type<select name="type"><option${l.type==='Vacation'?' selected':''}>Vacation</option><option${l.type==='Sick Leave'?' selected':''}>Sick Leave</option></select></label>
  <div class="row"><label>Start date<input type="date" name="start" value="${l.start}" required></label><label>End date<input type="date" name="end" value="${l.end}" required></label></div>
  <label id="pw">Just a few hours <small>(partial day, up to 8 hours; leave blank for full days)</small><input type="number" name="part" min="0.25" max="8" step="0.25" value="${l.part}"></label>
@@ -189,27 +207,42 @@ function dataDlg(){
  const csv=()=>['Employee,Leave Type,Start Date,End Date,Days Spent,Hours Spent (8h/day),Partial Hours,Hours Counted,Note',...S.log.map(l=>[emp(l.emp).dn,l.type,l.start,l.end,days(l),hrsSpent(l),l.part,counted(l),l.note].map(v=>`"${String(v).replace(/"/g,'""')}"`).join(','))].join('\n');
  open(`<h2>Export &amp; backup</h2><p class="sub">Copy the text below to keep a backup or paste it into Excel. To restore, paste a backup and choose Restore.</p>
  <textarea id="ta" aria-label="Data"></textarea><div class="act" style="justify-content:space-between;flex-wrap:wrap"><span><button class="btn sm" data-a="showCsv">Show CSV</button> <button class="btn sm" data-a="showJson">Show backup</button></span>
- <span><button class="btn sm" data-a="copy">Copy</button> <button class="btn sm" data-a="restore">Restore</button> <button class="btn sm" data-a="close">Close</button></span></div>`);
+ <span><button class="btn sm" data-a="copy">Copy</button> ${ADMIN()?'<button class="btn sm" data-a="restore">Restore</button>':''} <button class="btn sm" data-a="close">Close</button></span></div>`);
  $('#ta').value=JSON.stringify(S);dataDlg.csv=csv}
 /* ---- Events ---- */
 document.addEventListener('click',ev=>{const t=ev.target.closest('[data-a]');if(!t)return;const a=t.dataset.a,id=t.dataset.id;
- const A={nav:()=>{view=id;render()},addL:()=>leaveForm(),editL:()=>leaveForm(id),addE:()=>empForm(),editE:()=>empForm(id),close:()=>dlg.close(),lock:()=>{try{localStorage.removeItem('mia-pass')}catch(e){}gate()},data:dataDlg,
+ const A={nav:()=>{view=id;render()},addL:()=>leaveForm(),editL:()=>leaveForm(id),addE:()=>empForm(),editE:()=>empForm(id),close:()=>dlg.close(),lock:()=>signOut(),acInv:()=>acctDlg(id),acRe:()=>doAcct('resend',id),acRst:()=>doAcct('reset',id),acDis:()=>{if(confirm('Disable access for '+emp(id).dn+'? Their leave records are kept.'))doAcct('disable',id)},acRes:()=>doAcct('restore',id),data:dataDlg,
  delL:()=>{if(confirm('Delete this leave entry?'))del('log',id).then(()=>{render();toast('Leave deleted')},fail)},
  delE:()=>{const n=S.log.filter(l=>l.emp===id).length;if(confirm(`Remove ${emp(id).dn}${n?` and their ${n} leave entr${n>1?'ies':'y'}`:''}?`)){(async()=>{for(const l of S.log.filter(l=>l.emp===id))await del('log',l.id);await del('emps',id)})().then(()=>{render();toast('Employee removed')},fail)}},
  prev:()=>{cal=new Date(cal.getFullYear(),cal.getMonth()-1,1);render()},next:()=>{cal=new Date(cal.getFullYear(),cal.getMonth()+1,1);render()},now:()=>{cal=new Date();render()},
  showCsv:()=>$('#ta').value=dataDlg.csv(),showJson:()=>$('#ta').value=JSON.stringify(S),
  copy:()=>{const x=$('#ta');x.select();try{navigator.clipboard.writeText(x.value).then(()=>toast('Copied'),()=>{document.execCommand('copy');toast('Copied')})}catch(e){document.execCommand('copy');toast('Copied')}},
- restore:()=>{try{const o=JSON.parse($('#ta').value);if(!o.emps||!o.log)throw 0;if(!canW)return toast('You have view-only access');replaceAll(o).then(()=>{dlg.close();render();toast('Backup restored')},fail)}catch(e){toast('That is not a valid backup')}},
+ restore:()=>{try{const o=JSON.parse($('#ta').value);if(!o.emps||!o.log)throw 0;if(!ADMIN())return toast('Administrators only');replaceAll(o).then(()=>{dlg.close();render();toast('Backup restored')},fail)}catch(e){toast('That is not a valid backup')}},
  };A[a]&&A[a]()});
 document.addEventListener('input',ev=>{const t=ev.target;if(t.id==='fq'){flt.q=t.value;const p=t.selectionStart;render();const n=$('#fq');n.focus();n.setSelectionRange(p,p)}});
 document.addEventListener('change',ev=>{const t=ev.target;if(t.id==='fe'){flt.emp=t.value;render()}if(t.id==='ft'){flt.type=t.value;render()}});
-function gate(msg){clearInterval(poll);PASS='';st='load';snap='';const A=$('#app');A.className='gt';
- A.innerHTML=`<div class="gate"><form id="gf" class="card"><h1>MIA Leave Tracker</h1><p class="sub">Enter the team passcode to continue.</p><label>Passcode<input type="password" id="gp" autocomplete="current-password" required></label><div class="pv bad" id="ge"${msg?'':' hidden'}>${esc(msg||'')}</div><div class="act"><button class="btn pri">Open tracker</button></div></form></div>`;
- $('#gp').focus();
- $('#gf').onsubmit=async ev=>{ev.preventDefault();PASS=$('#gp').value;try{await load(true);try{localStorage.setItem('mia-pass',PASS)}catch(e){}start()}catch(e){PASS='';const g=$('#ge');g.hidden=false;g.textContent=/passcode/i.test(e.message||'')?'That passcode is not right.':'Could not connect. Check your internet and try again.'}}}
-function start(){clearInterval(poll);poll=setInterval(()=>{if(!document.hidden)load().catch(e=>{if(/passcode/i.test(e.message||''))gate('The passcode was changed. Please enter the new one.');else{st='err';render()}})},4000)}
-document.addEventListener('visibilitychange',()=>{if(!document.hidden&&PASS)load().catch(()=>{})});
-(async()=>{let p='';try{p=localStorage.getItem('mia-pass')||''}catch(e){}if(!p)return gate();PASS=p;try{await load(true);start()}catch(e){gate(/passcode/i.test(e.message||'')?'':'Could not connect. Please enter the passcode to retry.')}})();
+const screen=h=>{clearInterval(poll);const A=$('#app');A.className='gt';A.innerHTML='<div class="gate">'+h+'</div>'};
+function gate(msg){screen(`<form id="gf" class="card"><h1>MIA Leave Tracker</h1><p class="sub">Sign in with your own account.</p><label>Email<input type="email" id="ge1" autocomplete="username" required></label><label>Password<input type="password" id="gp" autocomplete="current-password" required></label><div class="pv bad" id="ge"${msg?'':' hidden'}>${esc(msg||'')}</div><div class="act" style="justify-content:space-between"><button type="button" class="btn sm" id="gfp">Forgot password?</button><button class="btn pri">Sign in</button></div></form>`);
+ $('#ge1').focus();
+ $('#gf').onsubmit=async ev=>{ev.preventDefault();const g=$('#ge');g.hidden=true;try{saveSes(await authCall('/token?grant_type=password',{email:$('#ge1').value.trim(),password:$('#gp').value}));await boot()}
+  catch(e){g.hidden=false;g.textContent=(e.code==='user_banned'||/banned/i.test(e.message))?'This account is disabled. Please contact an administrator.':(e.code==='invalid_credentials'||/invalid/i.test(e.message))?'Incorrect email or password.':'Could not sign in. Check your connection and try again.'}};
+ $('#gfp').onclick=resetScr}
+function resetScr(){screen(`<form id="rf" class="card"><h1>Reset password</h1><p class="sub">Enter your email and we’ll send you a link.</p><label>Email<input type="email" id="re" required></label><div class="pv" id="rm" hidden></div><div class="act"><button type="button" class="btn" id="rb">Back</button><button class="btn pri">Send link</button></div></form>`);
+ $('#rb').onclick=()=>gate();
+ $('#rf').onsubmit=async ev=>{ev.preventDefault();try{await authCall('/recover?redirect_to='+encodeURIComponent(SITE),{email:$('#re').value.trim()})}catch(e){}const m=$('#rm');m.hidden=false;m.textContent='If that email has an account, a reset link is on its way.'}}
+function setPw(kind){screen(`<form id="pf" class="card"><h1>${kind==='invite'?'Welcome! Create your password':'Choose a new password'}</h1><label>New password <small>(at least 10 characters)</small><input type="password" id="p1" minlength="10" autocomplete="new-password" required></label><label>Confirm password<input type="password" id="p2" minlength="10" autocomplete="new-password" required></label><div class="pv bad" id="pe" hidden></div><div class="act"><button class="btn pri">Save password</button></div></form>`);
+ $('#pf').onsubmit=async ev=>{ev.preventDefault();const e=$('#pe');e.hidden=true;if($('#p1').value!==$('#p2').value){e.hidden=false;e.textContent='The passwords do not match.';return}
+  try{await authCall('/user',{password:$('#p1').value},'PUT',SES.access_token);await boot()}catch(er){e.hidden=false;e.textContent=er.message||'Could not save the password.'}}}
+function noAccess(r){screen(`<div class="card"><h1>No access</h1><p class="sub">${r==='disabled'?'This account has been disabled. Please contact an administrator.':'Your account is not set up for the tracker. Please contact an administrator.'}</p><div class="act"><button class="btn" id="so">Sign out</button></div></div>`);$('#so').onclick=()=>signOut()}
+async function signOut(){const t=SES&&SES.access_token;SES=null;ME=null;snap='';st='load';clearInterval(poll);try{localStorage.removeItem('mia-ses')}catch(e){}if(t)try{await authCall('/logout',null,'POST',t)}catch(e){}gate()}
+async function boot(){try{ME=await rpc('mia_me');if(!ME||!ME.role)return noAccess(ME&&ME.reason);view='dash';await load(true);start()}catch(e){if(!SES)return;gate('Please sign in again.')}}
+function start(){clearInterval(poll);poll=setInterval(()=>{if(!document.hidden)load().catch(e=>{const m=e.message||'';if(/no access/i.test(m))boot();else if(!/no session|idle/.test(m)){st='err';render()}})},4000)}
+document.addEventListener('visibilitychange',()=>{if(!document.hidden&&SES&&ME)load().catch(()=>{})});
+(async()=>{const h=new URLSearchParams(location.hash.slice(1));
+ if(h.get('error')||h.get('error_code')){history.replaceState(null,'',location.pathname);return gate(h.get('error_code')==='otp_expired'?'That link has expired or was already used. Ask an administrator to resend your invitation, or use “Forgot password?” if you already have an account.':'That sign-in link did not work. Please try again or ask an administrator.')}
+ if(h.get('access_token')){const type=h.get('type');saveSes({access_token:h.get('access_token'),refresh_token:h.get('refresh_token'),expires_in:+h.get('expires_in')||3600});history.replaceState(null,'',location.pathname);return type==='invite'||type==='recovery'?setPw(type):boot()}
+ try{SES=JSON.parse(localStorage.getItem('mia-ses'))}catch(e){}
+ SES?boot():gate()})();
 </script>
 </body>
 </html>

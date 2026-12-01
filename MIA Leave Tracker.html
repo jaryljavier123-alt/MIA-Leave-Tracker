@@ -70,6 +70,9 @@ label{display:block;font-size:13.5px;font-weight:600;margin-top:12px}label small
 textarea{min-height:200px;font:12.5px/1.4 ui-monospace,Menlo,monospace}
 #toast{position:fixed;left:50%;bottom:calc(20px + env(safe-area-inset-bottom,0px));transform:translateX(-50%);background:var(--ink);color:var(--bg);padding:9px 16px;border-radius:9px;opacity:0;pointer-events:none;transition:opacity .2s;z-index:9}
 #toast.on{opacity:1}
+#app.gt{display:block}.gate{min-height:100vh;display:grid;place-items:center;padding:16px}.gate .card{width:min(380px,100%)}
+.stt{font-size:12.5px;color:var(--mu);padding:6px 12px}
+.ro [data-a^="add"],.ro [data-a^="edit"],.ro [data-a^="del"]{display:none}
 @media (max-width:820px){
 #app{display:block}aside{position:static;height:auto;flex-direction:row;flex-wrap:wrap;align-items:center;padding:12px;border-right:0;border-bottom:1px solid var(--ln)}
 aside nav{flex-direction:row;margin:0;flex-wrap:wrap}.sp{display:none}.brand small{display:none}.cal>div{min-height:62px;padding:3px}.cal em{font-size:11px;padding:0 3px}}
@@ -94,16 +97,16 @@ const bal=e=>{const L=S.log.filter(l=>l.emp===e.id),sum=t=>L.filter(l=>l.type===
  return{vu:sum('Vacation'),vt:e.vl*8,su:sum('Sick Leave'),st:e.sl}};
 const tenure=e=>Math.max(0,(Date.now()-D(e.hire))/(365.25*864e5));
 /* ---- State ---- */
-const seed=()=>({emps:[
-{id:'e1',name:'Kulshrestha, Parul',dn:'Parul',hire:'2018-10-08',vl:15,sl:40},{id:'e2',name:'Khattar, Khushboo',dn:'Khushboo',hire:'2021-06-07',vl:15,sl:40},
-{id:'e3',name:'Singh, Swati',dn:'Swati',hire:'2023-05-02',vl:10,sl:40},{id:'e4',name:'Joy Moste, Katharine',dn:'Kat',hire:'2022-04-01',vl:10,sl:40},
-{id:'e5',name:'Salugsugon, Grace',dn:'Grace',hire:'2022-08-01',vl:10,sl:40},{id:'e6',name:'Javier, Jaryl',dn:'Jaryl',hire:'2025-06-23',vl:5,sl:40},
-{id:'e7',name:'Wong, Daw Win',dn:'Daw Win',hire:'2026-07-20',vl:5,sl:40},{id:'e8',name:'Wong, Winnie',dn:'Winnie',hire:'2026-07-20',vl:5,sl:40}],
-log:[{id:'l1',emp:'e6',start:'2026-08-24',end:'2026-08-25',type:'Sick Leave',part:'',note:''},
-{id:'l2',emp:'e6',start:'2026-08-26',end:'2026-08-26',type:'Sick Leave',part:3,note:''},
-{id:'l3',emp:'e6',start:'2026-08-10',end:'2026-08-12',type:'Vacation',part:'',note:''}]});
-let S;try{S=JSON.parse(localStorage.getItem(KEY))}catch(e){}if(!S||!S.emps)S=seed();
-const save=()=>{try{localStorage.setItem(KEY,JSON.stringify(S))}catch(e){}};
+const SB_URL='https://cihjvazkvgrxbymasfye.supabase.co',SB_KEY='sb_publishable_0kJpWNpXiCrQiEwZEGE6jw_-PZajW8I';
+let S={emps:[],log:[]},st='load',canW=true,PASS='',poll=null,snap='';
+const ST={load:'Connecting…',live:'● Shared and live',err:'Connection problem, retrying…'};
+async function rpc(fn,args){const r=await fetch(SB_URL+'/rest/v1/rpc/'+fn,{method:'POST',headers:{apikey:SB_KEY,'Content-Type':'application/json'},body:JSON.stringify(args||{})});
+ const j=await r.json().catch(()=>null);if(!r.ok)throw{code:'http',message:(j&&j.message)||r.statusText};return j}
+async function load(force){const d=await rpc('mia_get',{p:PASS}),x=JSON.stringify(d),ch=x!==snap||st!=='live';snap=x;S={emps:d.emps||[],log:d.log||[]};st='live';if(ch||force)render()}
+const put=async(c,r)=>{await rpc('mia_put',{p:PASS,c,r});await load()};
+const del=async(c,id)=>{await rpc('mia_del',{p:PASS,c,id});await load()};
+const fail=e=>toast(/passcode/i.test((e&&e.message)||'')?'The passcode is no longer valid':'Could not save. Please try again.');
+async function replaceAll(o){for(const c of['emps','log']){const k=new Set(o[c].map(x=>x.id));for(const x of S[c])if(!k.has(x.id))await del(c,x.id);for(const x of o[c])await put(c,x)}}
 let view='dash',cal=new Date(),flt={emp:'',type:'',q:''};
 const emp=id=>S.emps.find(e=>e.id===id)||{dn:'(removed)',name:''};
 const uid=()=>Math.random().toString(36).slice(2,9);
@@ -145,8 +148,9 @@ function emps(){
  <div class="tw"><table><thead><tr><th>Employee</th><th>Display name</th><th>Hire date</th><th class="n">Tenure (years)</th><th class="n">Vacation days</th><th class="n">Vacation hours</th><th class="n">Sick hours</th><th></th></tr></thead><tbody>
  ${S.emps.map(e=>`<tr><td>${esc(e.name)}</td><td><b>${esc(e.dn)}</b></td><td>${fd(e.hire)}</td><td class="n">${tenure(e).toFixed(2)}</td><td class="n">${fmt(e.vl)}</td><td class="n">${fmt(e.vl*8)}</td><td class="n">${fmt(e.sl)}</td><td><button class="btn sm" data-a="editE" data-id="${e.id}">Edit</button> <button class="btn sm dng" data-a="delE" data-id="${e.id}">Remove</button></td></tr>`).join('')}</tbody></table></div>`}
 const V={dash,log,cal:calv,emp:emps},NAV=[['dash','Dashboard'],['log','Leave log'],['cal','Calendar'],['emp','Employees']];
-function render(){
- $('#app').innerHTML=`<aside><div class="brand">MIA<small>Leave tracker</small></div><nav>${NAV.map(([k,n])=>`<button class="nv${view===k?' on':''}" data-a="nav" data-id="${k}">${n}</button>`).join('')}</nav><div class="sp"></div><button class="nv" data-a="data">Export &amp; backup</button></aside><main>${V[view]()}</main>`}
+function render(){const fo=document.activeElement&&document.activeElement.id==='fq'?document.activeElement.selectionStart:null;draw();if(fo!==null){const n=$('#fq');if(n){n.focus();n.setSelectionRange(fo,fo)}}}
+function draw(){
+ $('#app').className=canW?'':'ro';$('#app').innerHTML=`<aside><div class="brand">MIA<small>Leave tracker</small></div><nav>${NAV.map(([k,n])=>`<button class="nv${view===k?' on':''}" data-a="nav" data-id="${k}">${n}</button>`).join('')}</nav><div class="sp"></div><div class="stt">${ST[st]}${canW?'':' · view only'}</div><button class="nv" data-a="data">Export &amp; backup</button><button class="nv" data-a="lock">Lock</button></aside><main>${st==='load'?'<div class="empty">Loading shared data…</div>':V[view]()}</main>`}
 /* ---- Dialogs ---- */
 const dlg=$('#dlg'),open=h=>{dlg.innerHTML=h;dlg.showModal()};
 function leaveForm(id){
@@ -171,7 +175,7 @@ function leaveForm(id){
  f.onsubmit=ev=>{ev.preventDefault();const o=Object.fromEntries(new FormData(f));
   if(o.end<o.start||(o.type==='Sick Leave'&&o.part&&(+o.part>8||+o.part<=0)))return upd();
   const r={id:o.id||uid(),emp:o.emp,start:o.start,end:o.end,type:o.type,part:o.type==='Sick Leave'&&o.part?+o.part:'',note:o.note.trim()};
-  S.log=o.id?S.log.map(x=>x.id===o.id?r:x):[...S.log,r];save();dlg.close();render();toast(o.id?'Leave updated':'Leave logged')}}
+  put('log',r).then(()=>{dlg.close();render();toast(o.id?'Leave updated':'Leave logged')},fail)}}
 function empForm(id){
  const e=S.emps.find(x=>x.id===id)||{name:'',dn:'',hire:iso(new Date()),vl:5,sl:40};
  open(`<form id="ef"><h2>${id?'Edit employee':'Add employee'}</h2><label>Full name <small>(Last, First)</small><input name="name" value="${esc(e.name)}" required></label>
@@ -180,26 +184,32 @@ function empForm(id){
  <div class="act"><button type="button" class="btn" data-a="close">Cancel</button><button class="btn pri">Save</button></div></form>`);
  $('#ef').onsubmit=ev=>{ev.preventDefault();const o=Object.fromEntries(new FormData($('#ef')));
   const r={id:id||uid(),name:o.name.trim(),dn:o.dn.trim(),hire:o.hire,vl:+o.vl,sl:+o.sl};
-  S.emps=id?S.emps.map(x=>x.id===id?r:x):[...S.emps,r];save();dlg.close();render();toast('Employee saved')}}
+  put('emps',r).then(()=>{dlg.close();render();toast('Employee saved')},fail)}}
 function dataDlg(){
  const csv=()=>['Employee,Leave Type,Start Date,End Date,Days Spent,Hours Spent (8h/day),Partial Hours,Hours Counted,Note',...S.log.map(l=>[emp(l.emp).dn,l.type,l.start,l.end,days(l),hrsSpent(l),l.part,counted(l),l.note].map(v=>`"${String(v).replace(/"/g,'""')}"`).join(','))].join('\n');
  open(`<h2>Export &amp; backup</h2><p class="sub">Copy the text below to keep a backup or paste it into Excel. To restore, paste a backup and choose Restore.</p>
  <textarea id="ta" aria-label="Data"></textarea><div class="act" style="justify-content:space-between;flex-wrap:wrap"><span><button class="btn sm" data-a="showCsv">Show CSV</button> <button class="btn sm" data-a="showJson">Show backup</button></span>
- <span><button class="btn sm" data-a="copy">Copy</button> <button class="btn sm" data-a="restore">Restore</button> <button class="btn sm dng" data-a="reset">Reset to sample data</button> <button class="btn sm" data-a="close">Close</button></span></div>`);
+ <span><button class="btn sm" data-a="copy">Copy</button> <button class="btn sm" data-a="restore">Restore</button> <button class="btn sm" data-a="close">Close</button></span></div>`);
  $('#ta').value=JSON.stringify(S);dataDlg.csv=csv}
 /* ---- Events ---- */
 document.addEventListener('click',ev=>{const t=ev.target.closest('[data-a]');if(!t)return;const a=t.dataset.a,id=t.dataset.id;
- const A={nav:()=>{view=id;render()},addL:()=>leaveForm(),editL:()=>leaveForm(id),addE:()=>empForm(),editE:()=>empForm(id),close:()=>dlg.close(),data:dataDlg,
- delL:()=>{if(confirm('Delete this leave entry?')){S.log=S.log.filter(l=>l.id!==id);save();render();toast('Leave deleted')}},
- delE:()=>{const n=S.log.filter(l=>l.emp===id).length;if(confirm(`Remove ${emp(id).dn}${n?` and their ${n} leave entr${n>1?'ies':'y'}`:''}?`)){S.emps=S.emps.filter(e=>e.id!==id);S.log=S.log.filter(l=>l.emp!==id);save();render();toast('Employee removed')}},
+ const A={nav:()=>{view=id;render()},addL:()=>leaveForm(),editL:()=>leaveForm(id),addE:()=>empForm(),editE:()=>empForm(id),close:()=>dlg.close(),lock:()=>{try{localStorage.removeItem('mia-pass')}catch(e){}gate()},data:dataDlg,
+ delL:()=>{if(confirm('Delete this leave entry?'))del('log',id).then(()=>{render();toast('Leave deleted')},fail)},
+ delE:()=>{const n=S.log.filter(l=>l.emp===id).length;if(confirm(`Remove ${emp(id).dn}${n?` and their ${n} leave entr${n>1?'ies':'y'}`:''}?`)){(async()=>{for(const l of S.log.filter(l=>l.emp===id))await del('log',l.id);await del('emps',id)})().then(()=>{render();toast('Employee removed')},fail)}},
  prev:()=>{cal=new Date(cal.getFullYear(),cal.getMonth()-1,1);render()},next:()=>{cal=new Date(cal.getFullYear(),cal.getMonth()+1,1);render()},now:()=>{cal=new Date();render()},
  showCsv:()=>$('#ta').value=dataDlg.csv(),showJson:()=>$('#ta').value=JSON.stringify(S),
  copy:()=>{const x=$('#ta');x.select();try{navigator.clipboard.writeText(x.value).then(()=>toast('Copied'),()=>{document.execCommand('copy');toast('Copied')})}catch(e){document.execCommand('copy');toast('Copied')}},
- restore:()=>{try{const o=JSON.parse($('#ta').value);if(!o.emps||!o.log)throw 0;S=o;save();dlg.close();render();toast('Backup restored')}catch(e){toast('That is not a valid backup')}},
- reset:()=>{if(confirm('Replace all data with the sample data?')){S=seed();save();dlg.close();render()}}};A[a]&&A[a]()});
+ restore:()=>{try{const o=JSON.parse($('#ta').value);if(!o.emps||!o.log)throw 0;if(!canW)return toast('You have view-only access');replaceAll(o).then(()=>{dlg.close();render();toast('Backup restored')},fail)}catch(e){toast('That is not a valid backup')}},
+ };A[a]&&A[a]()});
 document.addEventListener('input',ev=>{const t=ev.target;if(t.id==='fq'){flt.q=t.value;const p=t.selectionStart;render();const n=$('#fq');n.focus();n.setSelectionRange(p,p)}});
 document.addEventListener('change',ev=>{const t=ev.target;if(t.id==='fe'){flt.emp=t.value;render()}if(t.id==='ft'){flt.type=t.value;render()}});
-render();
+function gate(msg){clearInterval(poll);PASS='';st='load';snap='';const A=$('#app');A.className='gt';
+ A.innerHTML=`<div class="gate"><form id="gf" class="card"><h1>MIA Leave Tracker</h1><p class="sub">Enter the team passcode to continue.</p><label>Passcode<input type="password" id="gp" autocomplete="current-password" required></label><div class="pv bad" id="ge"${msg?'':' hidden'}>${esc(msg||'')}</div><div class="act"><button class="btn pri">Open tracker</button></div></form></div>`;
+ $('#gp').focus();
+ $('#gf').onsubmit=async ev=>{ev.preventDefault();PASS=$('#gp').value;try{await load(true);try{localStorage.setItem('mia-pass',PASS)}catch(e){}start()}catch(e){PASS='';const g=$('#ge');g.hidden=false;g.textContent=/passcode/i.test(e.message||'')?'That passcode is not right.':'Could not connect. Check your internet and try again.'}}}
+function start(){clearInterval(poll);poll=setInterval(()=>{if(!document.hidden)load().catch(e=>{if(/passcode/i.test(e.message||''))gate('The passcode was changed. Please enter the new one.');else{st='err';render()}})},4000)}
+document.addEventListener('visibilitychange',()=>{if(!document.hidden&&PASS)load().catch(()=>{})});
+(async()=>{let p='';try{p=localStorage.getItem('mia-pass')||''}catch(e){}if(!p)return gate();PASS=p;try{await load(true);start()}catch(e){gate(/passcode/i.test(e.message||'')?'':'Could not connect. Please enter the passcode to retry.')}})();
 </script>
 </body>
 </html>
